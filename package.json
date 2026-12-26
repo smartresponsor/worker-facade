@@ -1,0 +1,9 @@
+{
+  "name": "worker-facade",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "scripts": {
+    "test": "node tool/worker-facade-projection-regression.mjs"
+  }
+}
