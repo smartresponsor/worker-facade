@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   ALIASES, CANONICAL_NAMES, SOURCE_SHA, assertExactCapabilitySet, pinnedTools, projectWorkerFacade, schemaDigest,
 } from "../src/projection.js";
@@ -32,4 +34,19 @@ assert.equal(schemaDigest(staged.facade.map(({ name, inputSchema, outputSchema }
 assert.throws(() => assertExactCapabilitySet([...CANONICAL_NAMES, CANONICAL_NAMES[0]]), /WORKER_FACADE_DUPLICATE/);
 assert.throws(() => assertExactCapabilitySet(["write.worker.session.start", ...CANONICAL_NAMES.slice(1)]), /WORKER_FACADE_MUTATION/);
 assert.throws(() => assertExactCapabilitySet([...CANONICAL_NAMES.slice(0, 3), "read_.worker.other"]), /WORKER_FACADE_MEMBERSHIP/);
+// Qualification hardening (step C): pin digest, exact alias set, no write
+// capability anywhere in either projection mode.
+const pinBytes = readFileSync(new URL("../schema/worker-observation-tools.json", import.meta.url));
+assert.equal(createHash("sha256").update(pinBytes).digest("hex"),
+  "f4ad3331c2b8a253f0a3e27e6e1403fbafec0d42bd1efd43a23fc1ebd9c7d36b");
+assert.deepEqual(Object.keys(ALIASES).sort(), [
+  "read__worker_event_read", "read__worker_evidence_get",
+  "read__worker_session_list", "read__worker_session_status",
+]);
+for (const projection of [disabled, staged]) {
+  assert.deepEqual(projection.main, []);
+  assert.equal(JSON.stringify(projection).includes("write."), false);
+  assert.equal(projection.admission, "unqualified");
+  assert.equal(projection.production, false);
+}
 console.log("WORKER_FACADE_M3_PASS");
